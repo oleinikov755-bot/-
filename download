@@ -1,0 +1,4 @@
+.env
+__pycache__/
+*.zip
+env_file_with_token.txt
