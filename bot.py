@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import hashlib
 import json
 import logging
 import math
@@ -82,10 +83,13 @@ class KnowledgeBase:
         self.a_counts: list[Counter] = []
         self.idf: dict[str, float] = {}
         self.max_idf = 1.0
+        self.version = "нет"
         if not self.path.exists():
             log.warning("База не найдена: %s", self.path)
             return
-        data = json.loads(self.path.read_text(encoding="utf-8"))
+        raw = self.path.read_bytes()
+        self.version = hashlib.md5(raw).hexdigest()[:8]
+        data = json.loads(raw.decode("utf-8"))
         for it in data:
             q, a = it.get("question", "").strip(), it.get("answer", "").strip()
             if not q or not a:
@@ -109,7 +113,7 @@ class KnowledgeBase:
         self.max_idf = max(self.idf.values(), default=1.0)
         self.avg_q = sum(sum(c.values()) for c in self.q_counts) / max(n, 1) or 1
         self.avg_a = sum(sum(c.values()) for c in self.a_counts) / max(n, 1) or 1
-        log.info("Загружено записей: %d", n)
+        log.info("Загружено записей: %d, версия базы: %s", n, self.version)
 
     def by_ticket(self, number: str) -> list[dict]:
         return [it for it in self.items if number in ticket_numbers(it["ticket"])]
@@ -145,7 +149,7 @@ class KnowledgeBase:
 def ensure_data():
     """Если папки data нет, но рядом лежит data.zip, распаковываем базу из архива."""
     archive = Path("data.zip")
-    if not KB_PATH.exists() and archive.exists():
+    if archive.exists():  # при каждом запуске берём свежую базу из архива
         with zipfile.ZipFile(archive) as z:
             z.extractall(".")
         log.info("База распакована из data.zip")
@@ -236,7 +240,7 @@ async def list_tickets(update: Update, context: ContextTypes.DEFAULT_TYPE):
     extra = [it for it in kb.items if it["ticket"] == EXTRA]
     t_nums = [int(n) for it in tickets for n in ticket_numbers(it["ticket"])]
     await update.message.reply_text(
-        f"В базе {len(kb.items)} записей.\n\n"
+        f"В базе {len(kb.items)} записей. Версия базы: {kb.version}.\n\n"
         f"Билеты: {ranges(t_nums)} ({len(tickets)} вопросов).\n"
         f"Методичка: вопросы {ranges(method)} ({len(method)} шт.).\n"
         f"Доп. материалы: {len(extra)} записей из других файлов (ищутся по смыслу, без номеров).\n\n"
