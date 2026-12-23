@@ -6,6 +6,7 @@ import math
 import os
 import re
 import time
+import zipfile
 from collections import Counter
 from pathlib import Path
 
@@ -141,6 +142,16 @@ class KnowledgeBase:
         return results
 
 
+def ensure_data():
+    """Если папки data нет, но рядом лежит data.zip, распаковываем базу из архива."""
+    archive = Path("data.zip")
+    if not KB_PATH.exists() and archive.exists():
+        with zipfile.ZipFile(archive) as z:
+            z.extractall(".")
+        log.info("База распакована из data.zip")
+
+
+ensure_data()
 kb = KnowledgeBase(KB_PATH)
 
 
